@@ -63,5 +63,25 @@ export const createTransaction = (
   client: ApiClient = api
 ) => client.post<Transaction>("/transactions", body)
 
+/** A Quick add draft read by Gemini; nothing is saved until createTransaction. */
+export type ParsedTransaction = {
+  type: CategoryType
+  categoryId: number
+  categoryName: string
+  paymentMethod: PaymentMethod
+  title: string
+  amount: number
+  /** "2026-11-15" */
+  date: string
+  /** "13:40" */
+  time: string
+}
+
+/** POST /transactions/parse: Quick add text → draft. `date` / `time` = now on the user's clock. */
+export const parseTransaction = (
+  body: { text: string; date: string; time: string },
+  client: ApiClient = api
+) => client.post<ParsedTransaction>("/transactions/parse", body)
+
 /** DELETE /transactions/:id: also reverses balances and budgets on the server */
 export const deleteTransaction = (id: number, client: ApiClient = api) => client.delete(`/transactions/${id}`)

@@ -70,9 +70,10 @@ Layout: `routes/` → `validators/` (zod) → `middlewares/` → `controllers/` 
 ## Status
 
 - Done: auth, categories, budgets, transactions, dashboard, settings (reset or delete account). All are connected end to end.
-- Until the AI work, both AI features are dummies. Quick add (header popup) reads text with simple rules (`components/app/quick-add-sample.ts`), and its Save only shows a toast. The AI Assistant answers with sample replies (`components/assistant/sample-answers.ts`).
+- Quick add (header popup) is real: `POST /transactions/parse` reads the text with Gemini (`gemini-3.1-flash-lite`, free tier, `GEMINI_API_KEY`) into a draft, and Save uses `POST /transactions`. Models, prompts and messages live in `backend/src/config/llm.ts`; every LLM call goes through `services/llm.service.ts`.
+- The AI Assistant is still a dummy with sample replies (`components/assistant/sample-answers.ts`).
 - Pending:
   - backend tests (Vitest + Supertest with a separate test database)
-  - deployment, including the cookie and domain decision (SameSite)
-  - AI features
+  - deployment, including the cookie and domain decision (SameSite); add `GEMINI_API_KEY` to `.env.prod` and Render
+  - AI Assistant
   - docs (BRD, coding standards)

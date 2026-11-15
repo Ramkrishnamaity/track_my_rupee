@@ -15,6 +15,7 @@ import { incomeVsExpensesQuery, periodQuery, recentTransactionsQuery } from "@/v
 import {
   createTransactionBody,
   listTransactionsQuery,
+  parseTransactionBody,
   transactionIdParams,
 } from "@/validators/transaction.validator"
 
@@ -332,6 +333,41 @@ registry.registerPath({
   security: secured,
   request: { body: body(createTransactionBody) },
   responses: { 201: json("Transaction added", success(Transaction)), 400: errors[400], 401: errors[401] },
+})
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/transactions/parse",
+  tags: ["Transactions"],
+  summary: "Quick add: read a sentence into a draft transaction with Gemini (nothing is saved)",
+  security: secured,
+  request: { body: body(parseTransactionBody) },
+  responses: {
+    200: json(
+      "Transaction read successfully",
+      success(
+        z.object({
+          type: typeField,
+          categoryId: z.number(),
+          categoryName: z.string(),
+          paymentMethod: z.number().openapi({ description: "1 = UPI, 2 = Card, 3 = Cash, 4 = Bank" }),
+          title: z.string(),
+          amount: money,
+          date: z.string().openapi({ example: "2026-11-15" }),
+          time: z.string().openapi({ example: "13:40" }),
+        })
+      )
+    ),
+    400: errors[400],
+    401: errors[401],
+    422: {
+      description: "Not a transaction, or no matching category",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+    503: {
+      description: "Gemini failed (timeout, quota, bad reply)",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+  },
 })
 registry.registerPath({
   method: "delete",

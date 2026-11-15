@@ -18,6 +18,17 @@ export function formatDate(date: string) {
   return `${day} ${MONTHS_SHORT[month - 1]} ${year}`
 }
 
+const pad = (n: number) => String(n).padStart(2, "0")
+
+/** Now on the user's own clock: { date: "2026-11-16", time: "13:40" } (also what <input type="date|time"> expect). */
+export function localNow() {
+  const d = new Date()
+  return {
+    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+  }
+}
+
 /** "13:45:00" → "1:45 PM" */
 export function formatTime(time: string) {
   const [hours, minutes] = time.split(":").map(Number)

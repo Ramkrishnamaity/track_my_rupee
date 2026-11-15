@@ -60,7 +60,34 @@ export const createTransactionBody = z.strictObject({
 
 export const transactionIdParams = z.object({ id: idSchema("transaction id") })
 
+/** POST /transactions/parse: Quick add text + the user's current date and time (used when the text has none). */
+export const parseTransactionBody = z.strictObject({
+  text: z.string().trim().min(1, "text is required").max(200, "text can be at most 200 characters"),
+  date: dateSchema,
+  time: timeSchema,
+})
+
+/**
+ * What Gemini must reply for Quick add. Kept loose (plain numbers/strings) so the reply parses;
+ * the controller then applies the real rules.
+ */
+export const quickAddReply = z.object({
+  valid: z.boolean(),
+  amount: z.number().nullable(),
+  type: z.number().int(),
+  categoryId: z.number().int().nullable(),
+  paymentMethod: z.number().int(),
+  title: z.string(),
+  date: z.string(),
+  time: z.string(),
+})
+
+/** Format checks for Gemini's date and time (an unreadable value falls back to the request's). */
+export const isValidDate = (value: string) => dateSchema.safeParse(value).success
+export const isValidTime = (value: string) => timeSchema.safeParse(value).success
+
 // Types of the cleaned values that reach the middlewares/controllers after `validate`.
 export type ListTransactionsQuery = z.infer<typeof listTransactionsQuery>
 export type CreateTransactionBody = z.infer<typeof createTransactionBody>
 export type TransactionIdParams = z.infer<typeof transactionIdParams>
+export type ParseTransactionBody = z.infer<typeof parseTransactionBody>

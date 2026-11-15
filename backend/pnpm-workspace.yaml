@@ -2,3 +2,5 @@ allowBuilds:
   esbuild: true
   # Download analytics pulled in by swagger-ui; not needed.
   "@scarf/scarf": false
+  # Gemini SDK dependency; its install script only prints a version warning.
+  protobufjs: false

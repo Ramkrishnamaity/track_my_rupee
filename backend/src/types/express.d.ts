@@ -15,6 +15,8 @@ declare global {
     interface Locals {
       /** Set by `categoryExists`. */
       category?: Category
+      /** Set by `userHasActiveCategories`: the user's active categories. */
+      categories?: Category[]
       /** Set by `transactionExists`. */
       transaction?: Transaction
     }

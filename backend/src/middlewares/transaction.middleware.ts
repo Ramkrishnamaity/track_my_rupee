@@ -1,5 +1,6 @@
 import type { RequestHandler } from "express"
 
+import { LLM_MESSAGES } from "@/config/llm"
 import { CATEGORY_STATUS } from "@/db/schema"
 import { CategoryModel } from "@/models/category.model"
 import { TransactionModel } from "@/models/transaction.model"
@@ -34,6 +35,20 @@ export const transactionNotInFuture: RequestHandler = (req, _res, next) => {
   if (`${date} ${time.slice(0, 5)}` > `${now.date} ${now.time}`) {
     throw new ApiError(400, "Transaction date and time can't be in the future")
   }
+  next()
+}
+
+/**
+ * Quick add: 422 if the user has no active category (checked before calling Gemini).
+ * Passes them on as res.locals.categories.
+ */
+export const userHasActiveCategories: RequestHandler = async (req, res, next) => {
+  const categories = (await CategoryModel.listAll(req.user!.id)).filter(
+    (category) => category.status === CATEGORY_STATUS.active
+  )
+  if (categories.length === 0) throw new ApiError(422, LLM_MESSAGES.quickAdd.noCategory)
+
+  res.locals.categories = categories
   next()
 }
 

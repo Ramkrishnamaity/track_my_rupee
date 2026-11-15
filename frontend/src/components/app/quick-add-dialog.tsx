@@ -1,10 +1,18 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import { ArrowDown, Check, Send, Sparkles } from "lucide-react"
 import { toast } from "sonner"
 
-import { readQuickAdd, type QuickAddResult } from "@/components/app/quick-add-sample"
+import { CATEGORY_TYPE } from "@/api/category.apis"
+import {
+  PAYMENT_METHOD_LABEL,
+  createTransaction,
+  parseTransaction,
+  type ParsedTransaction,
+} from "@/api/transaction.apis"
+import { LoadingButton } from "@/components/app/loading-button"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -15,7 +23,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Spinner } from "@/components/ui/spinner"
-import { formatINR } from "@/lib/format"
+import { ApiError } from "@/lib/api"
+import { formatDate, formatINR, formatTime, localNow } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
 /** Header "Quick add" button + popup: type a transaction like you'd say it, review, save. */
@@ -41,38 +50,70 @@ export function QuickAddDialog() {
   )
 }
 
-// Design phase: the text is read by simple rules (quick-add-sample.ts) after a short pause, and
-// Save only shows a toast; nothing is stored yet. The real AI parser and save come later.
+// The server reads the text with Gemini into a draft (nothing saved); Save adds it like the manual form.
 function QuickAddForm({ onDone }: { onDone: () => void }) {
+  const router = useRouter()
   const [text, setText] = useState("")
   const [reading, setReading] = useState(false)
-  const [result, setResult] = useState<QuickAddResult | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [result, setResult] = useState<ParsedTransaction | null>(null)
+  const [error, setError] = useState<string>()
+  // Ignores a reply that arrives after the text was changed or read again.
+  const readId = useRef(0)
 
-  function read() {
+  async function read() {
     if (!text.trim() || reading) return
+    const id = ++readId.current
     setReading(true)
     setResult(null)
-    setTimeout(
-      () => {
-        setResult(readQuickAdd(text))
-        setReading(false)
-      },
-      600 + Math.random() * 500
-    )
+    setError(undefined)
+    try {
+      const { data } = await parseTransaction({ text, ...localNow() })
+      if (id === readId.current) setResult(data ?? null)
+    } catch (err) {
+      if (id === readId.current) setError(err instanceof ApiError ? err.message : "Couldn't read that")
+    } finally {
+      if (id === readId.current) setReading(false)
+    }
   }
 
-  function save() {
-    toast.success(`${result?.type === "income" ? "Income" : "Expense"} added`)
-    onDone()
+  async function save() {
+    if (!result) return
+    setSaving(true)
+    setError(undefined)
+    try {
+      const { type, categoryId, paymentMethod, title, amount, date, time } = result
+      const { message } = await createTransaction({
+        type,
+        categoryId,
+        paymentMethod,
+        title,
+        amount,
+        date,
+        time,
+      })
+      toast.success(message)
+      onDone()
+      router.refresh() // reload lists, totals and budgets (updated on the server)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Couldn't save the transaction")
+    } finally {
+      setSaving(false)
+    }
   }
 
+  const income = result?.type === CATEGORY_TYPE.income
   const fields = result && [
-    { label: "Amount", value: result.amount === null ? "—" : formatINR(result.amount), amount: true },
-    { label: "Type", value: result.type === "income" ? "Income" : "Expense" },
-    { label: "Category", value: result.category },
-    { label: result.type === "income" ? "Received via" : "Paid via", value: result.method },
-    { label: "Date", value: result.date },
-    { label: "Note", value: result.note },
+    {
+      label: "Amount",
+      value: `${income ? "+" : "−"}${formatINR(result.amount)}`,
+      className: cn("amount font-semibold", income ? "text-income" : "text-expense"),
+    },
+    { label: "Category", value: result.categoryName },
+    { label: income ? "Received via" : "Paid via", value: PAYMENT_METHOD_LABEL[result.paymentMethod] },
+    { label: "Date", value: formatDate(result.date) },
+    { label: "Time", value: formatTime(result.time) },
+    { label: "Note", value: result.title },
   ]
 
   return (
@@ -104,7 +145,11 @@ function QuickAddForm({ onDone }: { onDone: () => void }) {
           value={text}
           onChange={(e) => {
             setText(e.target.value)
-            setResult(null) // the shown details no longer match the text
+            // The shown details no longer match the text; a reply still on its way is ignored.
+            readId.current++
+            setReading(false)
+            setResult(null)
+            setError(undefined)
           }}
           onKeyDown={(e) => {
             // Enter reads the text, Shift+Enter adds a new line.
@@ -146,32 +191,32 @@ function QuickAddForm({ onDone }: { onDone: () => void }) {
             {fields.map((f) => (
               <div key={f.label} className="min-w-0 rounded-2xl bg-muted/60 px-3.5 py-3">
                 <p className="text-[11px] text-muted-foreground">{f.label}</p>
-                <p className={cn("mt-0.5 truncate", f.amount ? "amount font-semibold" : "font-medium")}>
-                  {f.value}
-                </p>
+                <p className={cn("mt-0.5 truncate font-medium", f.className)}>{f.value}</p>
               </div>
             ))}
           </div>
 
-          {result.amount === null ? (
-            <p className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
-              Couldn&apos;t find an amount. Add one, e.g. &ldquo;250&rdquo; or &ldquo;15k&rdquo;.
-            </p>
-          ) : (
-            <div className="flex items-center justify-between gap-3 rounded-2xl bg-income/10 px-4 py-3 text-sm">
-              <span className="flex items-center gap-2 font-medium text-income">
-                <Check className="size-4" /> Looks right? Save in one tap
-              </span>
-              <Button
-                size="sm"
-                className="rounded-full bg-income px-4 text-income-foreground hover:bg-income/90"
-                onClick={save}
-              >
-                Save
-              </Button>
-            </div>
-          )}
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-income/10 px-4 py-3 text-sm">
+            <span className="flex items-center gap-2 font-medium text-income">
+              <Check className="size-4" /> Looks right? Save in one tap
+            </span>
+            <LoadingButton
+              size="sm"
+              className="rounded-full bg-income px-4 text-income-foreground hover:bg-income/90"
+              loading={saving}
+              loadingText="Saving…"
+              onClick={save}
+            >
+              Save
+            </LoadingButton>
+          </div>
         </div>
+      )}
+
+      {error && (
+        <p className="rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
+          {error}
+        </p>
       )}
     </div>
   )

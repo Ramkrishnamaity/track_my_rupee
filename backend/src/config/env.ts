@@ -21,6 +21,9 @@ const envSchema = z.object({
     .string()
     .regex(/^\d+[smhd]$/, 'Use a number + s/m/h/d, e.g. "7d"')
     .default("1h"),
+
+  /** Gemini (Quick add and later AI features). */
+  GEMINI_API_KEY: z.string().min(1, "Set it from Google AI Studio > API keys"),
 })
 
 const parsed = envSchema.safeParse(process.env)

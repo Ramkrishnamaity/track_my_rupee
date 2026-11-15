@@ -31,18 +31,8 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ApiError } from "@/lib/api"
 import type { TransactionType } from "@/api/category.apis"
+import { localNow } from "@/lib/format"
 import { cn } from "@/lib/utils"
-
-const pad = (n: number) => String(n).padStart(2, "0")
-
-/** Now on the user's own clock, in the formats <input type="date|time"> expect. */
-function nowForInputs() {
-  const d = new Date()
-  return {
-    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
-    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
-  }
-}
 
 const fieldClass = "h-10 rounded-xl"
 
@@ -69,7 +59,7 @@ export function AddTransactionDialog({ categories }: { categories: Category[] })
 
 function TransactionForm({ categories, onDone }: { categories: Category[]; onDone: () => void }) {
   const router = useRouter()
-  const [defaults] = useState(nowForInputs)
+  const [defaults] = useState(localNow)
   const [type, setType] = useState<TransactionType>("expense")
   const [categoryId, setCategoryId] = useState("")
   const [method, setMethod] = useState<string>(String(PAYMENT_METHOD.upi))
